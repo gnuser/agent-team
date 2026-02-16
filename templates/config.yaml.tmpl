@@ -1,0 +1,35 @@
+schema: ai-team
+
+context: |
+  # {{PROJECT_NAME}}
+
+  {{PROJECT_DESC}}
+
+  Tech stack:
+{{#IF BACKEND_RUST}}  - Backend: Rust (Axum)
+{{/IF BACKEND_RUST}}{{#IF BACKEND_NODE}}  - Backend: Node.js (Express)
+{{/IF BACKEND_NODE}}{{#IF BACKEND_PYTHON}}  - Backend: Python (FastAPI)
+{{/IF BACKEND_PYTHON}}{{#IF HAS_FRONTEND}}  - Frontend: React (Vite)
+{{/IF HAS_FRONTEND}}{{#IF HAS_MOBILE}}  - Mobile: React Native (shared code with frontend via packages/shared/)
+{{/IF HAS_MOBILE}}{{#IF CONTRACTS_SOLIDITY}}  - Smart Contracts: Solidity + Foundry
+{{/IF CONTRACTS_SOLIDITY}}
+  Deployment targets:
+{{#IF HAS_FRONTEND}}  - Frontend: {{DEPLOY_FRONTEND}}
+{{/IF HAS_FRONTEND}}{{#IF HAS_BACKEND}}  - Backend: {{DEPLOY_BACKEND}}
+{{/IF HAS_BACKEND}}{{#IF HAS_CONTRACTS}}  - Contracts: {{DEPLOY_CONTRACTS}}
+{{/IF HAS_CONTRACTS}}
+
+rules:
+  specs:
+    - Use RFC 2119 keywords (SHALL/MUST/SHOULD/MAY)
+    - Include GIVEN/WHEN/THEN scenarios for every requirement
+  design:
+    - Document design decisions and trade-offs
+    - Include security considerations for any state-changing operations
+  tasks:
+    - One task per agent, no shared ownership
+    - Include file paths for code tasks
+    - Include test expectations for every implementation task
+  proposal:
+    - Must reference specific user stories from product spec
+    - Must estimate impact on existing specs (which specs change)

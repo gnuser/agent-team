@@ -1,0 +1,110 @@
+#!/bin/bash
+# Quality gate script - runs on TaskCompleted hook
+# Exit 0 = allow completion
+# Exit 2 = reject completion (sends feedback to agent)
+
+set -e
+
+ERRORS=""
+
+{{#IF BACKEND_RUST}}# Rust quality checks
+if [ -d "apps/api/src" ]; then
+  echo "=== Rust Quality Checks ==="
+  if ! (cd apps/api && cargo fmt --check 2>&1); then
+    ERRORS="${ERRORS}\n[RUST] cargo fmt failed"
+  fi
+  if ! (cd apps/api && cargo clippy -- -D warnings 2>&1); then
+    ERRORS="${ERRORS}\n[RUST] cargo clippy failed"
+  fi
+  if ! (cd apps/api && cargo test 2>&1); then
+    ERRORS="${ERRORS}\n[RUST] cargo test failed"
+  fi
+fi
+{{/IF BACKEND_RUST}}
+
+{{#IF BACKEND_NODE}}# Node.js backend quality checks
+if [ -f "apps/api/package.json" ]; then
+  echo "=== Backend Quality Checks ==="
+  if ! (cd apps/api && npx eslint . 2>&1); then
+    ERRORS="${ERRORS}\n[API] eslint failed"
+  fi
+  if ! (cd apps/api && npx prettier --check . 2>&1); then
+    ERRORS="${ERRORS}\n[API] prettier failed"
+  fi
+  if ! (cd apps/api && npx jest 2>&1); then
+    ERRORS="${ERRORS}\n[API] jest failed"
+  fi
+fi
+{{/IF BACKEND_NODE}}
+
+{{#IF BACKEND_PYTHON}}# Python backend quality checks
+if [ -d "apps/api" ]; then
+  echo "=== Python Quality Checks ==="
+  if ! (cd apps/api && ruff check . 2>&1); then
+    ERRORS="${ERRORS}\n[API] ruff check failed"
+  fi
+  if ! (cd apps/api && ruff format --check . 2>&1); then
+    ERRORS="${ERRORS}\n[API] ruff format failed"
+  fi
+  if ! (cd apps/api && pytest 2>&1); then
+    ERRORS="${ERRORS}\n[API] pytest failed"
+  fi
+fi
+{{/IF BACKEND_PYTHON}}
+
+{{#IF HAS_FRONTEND}}# Web frontend quality checks
+if [ -f "apps/web/package.json" ]; then
+  echo "=== Web Frontend Quality Checks ==="
+  if ! (cd apps/web && npx eslint . 2>&1); then
+    ERRORS="${ERRORS}\n[WEB] eslint failed"
+  fi
+  if ! (cd apps/web && npx prettier --check . 2>&1); then
+    ERRORS="${ERRORS}\n[WEB] prettier failed"
+  fi
+  if ! (cd apps/web && npx jest 2>&1); then
+    ERRORS="${ERRORS}\n[WEB] jest failed"
+  fi
+fi
+{{/IF HAS_FRONTEND}}
+
+{{#IF HAS_MOBILE}}# Mobile quality checks
+if [ -f "apps/mobile/package.json" ]; then
+  echo "=== Mobile Quality Checks ==="
+  if ! (cd apps/mobile && npx eslint . 2>&1); then
+    ERRORS="${ERRORS}\n[MOBILE] eslint failed"
+  fi
+  if ! (cd apps/mobile && npx jest 2>&1); then
+    ERRORS="${ERRORS}\n[MOBILE] jest failed"
+  fi
+fi
+{{/IF HAS_MOBILE}}
+
+{{#IF CONTRACTS_SOLIDITY}}# Solidity quality checks
+if [ -f "contracts/foundry.toml" ]; then
+  echo "=== Solidity Quality Checks ==="
+  if ! (cd contracts && forge fmt --check 2>&1); then
+    ERRORS="${ERRORS}\n[SOL] forge fmt failed"
+  fi
+  if ! (cd contracts && forge test 2>&1); then
+    ERRORS="${ERRORS}\n[SOL] forge test failed"
+  fi
+  if command -v slither &> /dev/null; then
+    if ! (cd contracts && slither . --fail-on high 2>&1); then
+      ERRORS="${ERRORS}\n[SOL] slither found high/critical issues"
+    fi
+  fi
+fi
+{{/IF CONTRACTS_SOLIDITY}}
+
+# Report results
+if [ -n "$ERRORS" ]; then
+  echo ""
+  echo "=== QUALITY GATE FAILED ==="
+  echo -e "$ERRORS"
+  echo ""
+  echo "Fix the issues above and try completing the task again."
+  exit 2
+fi
+
+echo "=== QUALITY GATE PASSED ==="
+exit 0

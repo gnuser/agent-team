@@ -1,0 +1,82 @@
+---
+name: quality-standards
+description: Code and documentation quality requirements
+---
+
+# Quality Standards
+
+## Before Marking Any Task Complete
+
+Run the applicable checks. All must pass.
+
+{{#IF BACKEND_RUST}}### Rust (apps/api/)
+
+```bash
+cargo fmt --check
+cargo clippy -- -D warnings
+cargo test
+```
+{{/IF BACKEND_RUST}}
+
+{{#IF BACKEND_NODE}}### TypeScript Backend (apps/api/)
+
+```bash
+npx eslint .
+npx prettier --check .
+npx jest --coverage
+```
+{{/IF BACKEND_NODE}}
+
+{{#IF BACKEND_PYTHON}}### Python (apps/api/)
+
+```bash
+ruff check .
+ruff format --check .
+pytest --cov
+```
+{{/IF BACKEND_PYTHON}}
+
+{{#IF HAS_FRONTEND}}### TypeScript (apps/web/{{#IF HAS_MOBILE}}, apps/mobile/, packages/shared/{{/IF HAS_MOBILE}})
+
+```bash
+npx eslint .
+npx prettier --check .
+npx jest --coverage
+```
+{{/IF HAS_FRONTEND}}
+
+{{#IF CONTRACTS_SOLIDITY}}### Solidity (contracts/)
+
+```bash
+forge fmt --check
+forge test
+slither .    # No high or critical findings
+```
+{{/IF CONTRACTS_SOLIDITY}}
+
+## Coverage Threshold
+
+- Minimum 80% line coverage for all code.
+{{#IF CONTRACTS_SOLIDITY}}- Smart contracts: 90% coverage (higher bar due to financial risk).
+{{/IF CONTRACTS_SOLIDITY}}
+
+## Documentation Quality
+
+{{#IF HAS_BACKEND}}- Every public API endpoint must have a corresponding entry in `docs/stages/XX-api-spec.md`.
+{{/IF HAS_BACKEND}}{{#IF CONTRACTS_SOLIDITY}}- Every smart contract function must have NatSpec comments.
+{{/IF CONTRACTS_SOLIDITY}}- PRD changes require updating user stories.
+
+## Security Baseline
+
+- No hardcoded secrets or private keys.
+- All user inputs validated and sanitized.
+{{#IF CONTRACTS_SOLIDITY}}- Smart contracts: reentrancy guards, access control, integer overflow checks.
+{{/IF CONTRACTS_SOLIDITY}}{{#IF HAS_BACKEND}}- API: rate limiting, authentication, input validation.
+{{/IF HAS_BACKEND}}
+
+## What Happens on Failure
+
+TaskCompleted hook runs `scripts/quality-gate.sh`. If it returns exit code 2:
+- Your task completion is rejected.
+- You receive the failure details.
+- Fix the issues and try completing again.

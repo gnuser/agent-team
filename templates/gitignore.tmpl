@@ -1,0 +1,62 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Team Lead prompt file
+.team-lead-prompt.txt
+
+{{#IF HAS_FRONTEND}}# Node
+node_modules/
+dist/
+.cache/
+{{/IF HAS_FRONTEND}}
+
+{{#IF HAS_MOBILE}}# React Native
+node_modules/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+ios/Pods/
+{{/IF HAS_MOBILE}}
+
+{{#IF BACKEND_RUST}}# Rust
+target/
+{{/IF BACKEND_RUST}}
+
+{{#IF BACKEND_NODE}}# Node (Backend)
+node_modules/
+dist/
+{{/IF BACKEND_NODE}}
+
+{{#IF BACKEND_PYTHON}}# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+{{/IF BACKEND_PYTHON}}
+
+{{#IF CONTRACTS_SOLIDITY}}# Foundry
+contracts/out/
+contracts/cache/
+broadcast/
+{{/IF CONTRACTS_SOLIDITY}}

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# agent-team CLI — scaffold AI agent team projects
+# Usage:
+#   agent-team init <directory> [--preset <name>]
+#   agent-team validate <directory>
+#   agent-team preset list
+
+set -e
+
+# Resolve symlinks to find the real script location
+SOURCE="$0"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  # Resolve relative symlinks
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+CLI_DIR="$(cd "$(dirname "$SOURCE")/.." && pwd)"
+LIB_DIR="$CLI_DIR/lib"
+TEMPLATE_DIR="$CLI_DIR/templates"
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+usage() {
+  echo -e "${BOLD}agent-team${NC} — scaffold AI agent team projects"
+  echo ""
+  echo "Usage:"
+  echo "  agent-team init <directory> [--preset <name>]   Create a new project"
+  echo "  agent-team validate <directory>                 Validate a scaffolded project"
+  echo "  agent-team preset list                          List available presets"
+  echo ""
+  echo "Presets:"
+  echo "  fullstack-web3     Rust/Axum + React/Vite + Solidity/Foundry"
+  echo "  fullstack-web      Rust/Axum + React/Vite"
+  echo "  fullstack-node     Node/Express + React/Vite"
+  echo "  fullstack-python   Python/FastAPI + React/Vite"
+  echo "  frontend-only      React/Vite only"
+  echo "  backend-only       Rust/Axum only"
+  echo "  contracts-only     Solidity/Foundry only"
+}
+
+error() {
+  echo -e "${RED}Error:${NC} $1" >&2
+  exit 1
+}
+
+info() {
+  echo -e "${CYAN}>>>${NC} $1"
+}
+
+success() {
+  echo -e "${GREEN}>>>${NC} $1"
+}
+
+# Template variables (TMPL_ prefix)
+TMPL_PROJECT_NAME=""
+TMPL_PROJECT_DESC=""
+TMPL_BACKEND_FRAMEWORK=""
+TMPL_BACKEND_LANG=""
+TMPL_FRONTEND_FRAMEWORK=""
+TMPL_CONTRACT_FRAMEWORK=""
+TMPL_DEPLOY_FRONTEND=""
+TMPL_DEPLOY_BACKEND=""
+TMPL_DEPLOY_CONTRACTS=""
+TMPL_SESSION_NAME=""
+TMPL_TMUX_PATH=""
+
+# Template flags (FLAG_ prefix)
+FLAG_HAS_BACKEND=false
+FLAG_HAS_FRONTEND=false
+FLAG_HAS_MOBILE=false
+FLAG_HAS_CONTRACTS=false
+FLAG_BACKEND_RUST=false
+FLAG_BACKEND_NODE=false
+FLAG_BACKEND_PYTHON=false
+FLAG_CONTRACTS_SOLIDITY=false
+FLAG_HAS_DEVOPS=false
+FLAG_HAS_MARKETING=false
+FLAG_HAS_BLOG=false
+FLAG_HAS_SLACK=false
+FLAG_HAS_RESEARCH=false
+
+# Source library files
+source "$LIB_DIR/render.sh"
+source "$LIB_DIR/presets.sh"
+source "$LIB_DIR/validate.sh"
+
+# Parse subcommand
+SUBCMD="${1:-}"
+shift 2>/dev/null || true
+
+case "$SUBCMD" in
+  init)
+    source "$LIB_DIR/init.sh"
+    run_init "$@"
+    ;;
+  validate)
+    run_validate "$@"
+    ;;
+  preset)
+    case "${1:-}" in
+      list)
+        list_presets
+        ;;
+      *)
+        usage
+        exit 1
+        ;;
+    esac
+    ;;
+  --help|-h|help)
+    usage
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac

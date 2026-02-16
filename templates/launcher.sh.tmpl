@@ -1,0 +1,226 @@
+#!/bin/bash
+# AI Agent Team Launcher — {{PROJECT_NAME}}
+# Usage:
+#   ./launcher.sh "your product direction here"                       # Build mode (Stage 1-6)
+#   ./launcher.sh --research "research topic"                         # Research only (Stage 0)
+#   ./launcher.sh --research-then-build "research + build direction"  # Research then build (Stage 0-6)
+
+set -e
+
+# Load .env if present
+if [ -f .env ]; then
+  set -a
+  source .env
+  set +a
+fi
+
+# Parse arguments
+MODE="build"
+PRODUCT_DIRECTION=""
+
+case "$1" in
+  --research)
+    MODE="research_only"
+    PRODUCT_DIRECTION="$2"
+    ;;
+  --research-then-build)
+    MODE="research_and_build"
+    PRODUCT_DIRECTION="$2"
+    ;;
+  --help|-h)
+    echo "Usage:"
+    echo "  ./launcher.sh \"product direction\"                          # Build (Stage 1-6)"
+    echo "  ./launcher.sh --research \"research topic\"                   # Research only (Stage 0)"
+    echo "  ./launcher.sh --research-then-build \"research + build\"      # Research → Build (Stage 0-6)"
+    exit 0
+    ;;
+  *)
+    PRODUCT_DIRECTION="$1"
+    ;;
+esac
+
+if [ -z "$PRODUCT_DIRECTION" ]; then
+  echo "Usage: ./launcher.sh \"your product direction\""
+  echo ""
+  echo "Examples:"
+  echo "  ./launcher.sh \"Build a marketplace for digital goods\""
+  echo "  ./launcher.sh --research \"Research competitor landscape\""
+  echo "  ./launcher.sh --research-then-build \"Build a task management app\""
+  exit 1
+fi
+
+# Ensure we're in the project directory
+cd "$(dirname "$0")"
+
+TMUX="{{TMUX_PATH}}"
+SESSION="{{SESSION_NAME}}"
+
+# Clean up any existing session
+$TMUX kill-session -t "$SESSION" 2>/dev/null || true
+
+# Initialize directories if needed
+mkdir -p docs/stages docs/threads .claude/memory
+mkdir -p openspec/{specs/{product,architecture},changes,archive}
+{{#IF HAS_FRONTEND}}mkdir -p apps/web
+{{/IF HAS_FRONTEND}}{{#IF HAS_BACKEND}}mkdir -p apps/api
+{{/IF HAS_BACKEND}}{{#IF HAS_MOBILE}}mkdir -p apps/mobile packages/shared
+{{/IF HAS_MOBILE}}{{#IF HAS_CONTRACTS}}mkdir -p contracts
+{{/IF HAS_CONTRACTS}}{{#IF HAS_DEVOPS}}mkdir -p infra
+{{/IF HAS_DEVOPS}}{{#IF HAS_BLOG}}mkdir -p content/blog
+{{/IF HAS_BLOG}}
+
+# Clear previous thread log
+> docs/threads/thread.log
+rm -f docs/threads/slack-threads.json
+
+# Build status.json based on mode
+DIRECTION_JSON=$(echo "$PRODUCT_DIRECTION" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip()))')
+
+if [ "$MODE" = "research_only" ] || [ "$MODE" = "research_and_build" ]; then
+  if [ "$MODE" = "research_only" ]; then
+    STAGES_JSON='"0": { "status": "in_progress" }'
+  else
+    STAGES_JSON='"0": { "status": "in_progress" },
+    "1": { "status": "pending" },
+    "2": { "status": "pending" },
+    "3": { "status": "pending" },
+    "4": { "status": "pending" },
+    "5": { "status": "pending" },
+    "6": { "status": "pending" }'
+  fi
+
+  cat > docs/stages/status.json << EOF
+{
+  "current_stage": 0,
+  "mode": "$MODE",
+  "active_agents": [],
+  "stages": {
+    $STAGES_JSON
+  },
+  "product_direction": $DIRECTION_JSON
+}
+EOF
+else
+  cat > docs/stages/status.json << EOF
+{
+  "current_stage": 1,
+  "mode": "build",
+  "active_agents": [],
+  "stages": {
+    "1": { "status": "in_progress" },
+    "2": { "status": "pending" },
+    "3": { "status": "pending" },
+    "4": { "status": "pending" },
+    "5": { "status": "pending" },
+    "6": { "status": "pending" }
+  },
+  "product_direction": $DIRECTION_JSON
+}
+EOF
+fi
+
+echo "=== {{PROJECT_NAME}} — AI Agent Team ==="
+echo ""
+echo "Mode: $MODE"
+echo "Product Direction:"
+echo "  $PRODUCT_DIRECTION"
+echo ""
+
+# Create tmux session with 4-pane layout
+$TMUX new-session -d -s "$SESSION" -n "agents" -x 220 -y 50
+
+# Split into top and bottom rows
+$TMUX split-window -v -t "$SESSION:agents.0" -p 50
+$TMUX split-window -h -t "$SESSION:agents.0" -p 50
+$TMUX split-window -h -t "$SESSION:agents.2" -p 50
+
+# Enable pane border titles
+$TMUX set-option -t "$SESSION" pane-border-status top
+
+# Label each pane
+$TMUX select-pane -t "$SESSION:agents.0" -T "Team Lead"
+$TMUX select-pane -t "$SESSION:agents.1" -T "Agent 2 (idle)"
+$TMUX select-pane -t "$SESSION:agents.2" -T "Agent 3 (idle)"
+$TMUX select-pane -t "$SESSION:agents.3" -T "Thread Monitor"
+
+# Start thread monitor in bottom-right pane
+$TMUX send-keys -t "$SESSION:agents.3" "cd $(pwd) && bash scripts/thread-monitor.sh --follow" Enter
+sleep 0.5
+
+# Select Team Lead pane as active
+$TMUX select-pane -t "$SESSION:agents.0"
+
+# Build the prompt file
+PROMPT_FILE="$(pwd)/.team-lead-prompt.txt"
+
+if [ "$MODE" = "research_only" ] || [ "$MODE" = "research_and_build" ]; then
+  cat > "$PROMPT_FILE" << PROMPT_EOF
+Product direction: ${PRODUCT_DIRECTION}
+Mode: ${MODE}
+
+You are the Team Lead. Start the project in RESEARCH mode:
+1. Read CLAUDE.md for project conventions.
+2. Read openspec/config.yaml for tech stack.
+3. Read docs/stages/status.json - Stage 0 is in_progress, mode is ${MODE}.
+4. Execute Stage 0: Research. Spawn PM (market research) and Architect (tech research) in parallel via Task tool.
+5. PM produces docs/stages/00-market-research.md. Architect produces docs/stages/00-tech-research.md.
+6. Facilitate cross-review between PM and Architect.
+7. Synthesize into docs/stages/00-research-brief.md.
+8. If mode is research_only: present the research brief and end. If mode is research_and_build: present research brief for approval, then proceed to Stage 1.
+
+Stage 0: coordinate PM and Architect via Task tool. Stage 2+: write code directly — do NOT delegate code tasks to subagents, they stall.
+Log all interactions via: bash scripts/thread-logger.sh <task_id> team-lead <type> <message>.
+At approval points, pause and present a review summary for user approval.
+PROMPT_EOF
+else
+  cat > "$PROMPT_FILE" << PROMPT_EOF
+Product direction: ${PRODUCT_DIRECTION}
+
+You are the Team Lead. Start the project:
+1. Read CLAUDE.md for project conventions.
+2. Read openspec/config.yaml for tech stack.
+3. Read docs/stages/status.json - Stage 1 is in_progress.
+4. Analyze the product direction and determine which agents are needed.
+5. For Stage 1 only: spawn PM and Architect via Task tool (subagent_type general-purpose) for requirements and architecture.
+6. Create the task DAG for Stage 1.
+7. Begin Stage 1: Requirements Analysis.
+8. Stage 2+: write ALL code directly yourself. Do NOT delegate code tasks to subagents — they stall silently.
+
+Stage 1: coordinate PM and Architect via Task tool. Stage 2+: write code directly. Do NOT delegate code tasks to subagents.
+Log all interactions via: bash scripts/thread-logger.sh <task_id> team-lead <type> <message>.
+At approval points, pause and present a review summary for user approval.
+PROMPT_EOF
+fi
+
+# Export env vars into tmux panes
+if [ -n "$SLACK_BOT_TOKEN" ]; then
+  $TMUX set-environment -t "$SESSION" SLACK_BOT_TOKEN "$SLACK_BOT_TOKEN"
+  $TMUX set-environment -t "$SESSION" SLACK_CHANNEL "$SLACK_CHANNEL"
+  $TMUX send-keys -t "$SESSION:agents.0" "export SLACK_BOT_TOKEN='$SLACK_BOT_TOKEN' SLACK_CHANNEL='$SLACK_CHANNEL'" Enter
+  sleep 0.5
+fi
+
+# Start Team Lead
+$TMUX send-keys -t "$SESSION:agents.0" "cd $(pwd) && claude --agent team-lead --dangerously-skip-permissions \"\$(cat $PROMPT_FILE)\"" Enter
+sleep 0.5
+$TMUX send-keys -t "$SESSION:agents.0" "" Enter
+
+echo "Team Lead started in tmux session: $SESSION"
+echo ""
+echo "Layout:"
+echo "  ┌──────────────┬──────────────┐"
+echo "  │  Team Lead   │  Agent 2     │"
+echo "  │  (agents.0)  │  (agents.1)  │"
+echo "  ├──────────────┼──────────────┤"
+echo "  │  Agent 3     │  Thread Mon  │"
+echo "  │  (agents.2)  │  (agents.3)  │"
+echo "  └──────────────┴──────────────┘"
+echo ""
+echo "Attach to watch:"
+echo "  $TMUX attach -t $SESSION"
+echo ""
+echo "View threads:"
+echo "  bash scripts/thread-monitor.sh"
+echo ""
+echo "Clean up:"
+echo "  $TMUX kill-session -t $SESSION"

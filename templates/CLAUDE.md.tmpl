@@ -1,0 +1,143 @@
+# {{PROJECT_NAME}}
+
+{{PROJECT_DESC}}
+
+## How It Works
+
+- `launcher.sh` starts the Team Lead agent
+- Three launch modes:
+  - `./launcher.sh "direction"` — Build mode (Stage 1-6)
+  - `./launcher.sh --research "topic"` — Research only (Stage 0, then done)
+  - `./launcher.sh --research-then-build "direction"` — Research then build (Stage 0-6)
+- Team Lead analyzes product direction, selects needed agents, orchestrates up to 7 stages (0-6)
+{{#IF HAS_RESEARCH}}- Stage 0 (optional): PM does market research, Architect does tech research, Team Lead synthesizes
+{{/IF HAS_RESEARCH}}- Specs in `openspec/specs/` are the single source of truth
+- Up to 4 approval checkpoints: research brief (if Stage 0), PRD, architecture, staging
+
+## Tech Stack
+
+{{#IF BACKEND_RUST}}- **Backend:** Rust (Axum)
+{{/IF BACKEND_RUST}}{{#IF BACKEND_NODE}}- **Backend:** Node.js (Express)
+{{/IF BACKEND_NODE}}{{#IF BACKEND_PYTHON}}- **Backend:** Python (FastAPI)
+{{/IF BACKEND_PYTHON}}{{#IF HAS_FRONTEND}}- **Frontend:** React (Vite)
+{{/IF HAS_FRONTEND}}{{#IF HAS_MOBILE}}- **Mobile:** React Native (shares code via `packages/shared/`)
+{{/IF HAS_MOBILE}}{{#IF CONTRACTS_SOLIDITY}}- **Contracts:** Solidity + Foundry
+{{/IF CONTRACTS_SOLIDITY}}{{#IF HAS_FRONTEND}}- **Frontend Deploy:** {{DEPLOY_FRONTEND}}
+{{/IF HAS_FRONTEND}}{{#IF HAS_BACKEND}}- **Backend Deploy:** {{DEPLOY_BACKEND}}
+{{/IF HAS_BACKEND}}{{#IF HAS_CONTRACTS}}- **Contract Deploy:** {{DEPLOY_CONTRACTS}}
+{{/IF HAS_CONTRACTS}}
+
+## Project Structure
+
+```
+{{#IF HAS_FRONTEND}}apps/web/           → React frontend
+{{/IF HAS_FRONTEND}}{{#IF HAS_MOBILE}}apps/mobile/        → React Native
+{{/IF HAS_MOBILE}}{{#IF HAS_BACKEND}}apps/api/           → {{BACKEND_LANG}} backend
+{{/IF HAS_BACKEND}}{{#IF HAS_MOBILE}}packages/shared/    → Shared hooks, utils, types (web + mobile)
+{{/IF HAS_MOBILE}}{{#IF HAS_CONTRACTS}}contracts/          → Solidity + Foundry
+{{/IF HAS_CONTRACTS}}{{#IF HAS_DEVOPS}}infra/              → Deployment configs
+{{/IF HAS_DEVOPS}}openspec/           → Specs, changes, schemas (source of truth)
+docs/stages/        → Stage status, approval materials, reports
+{{#IF HAS_BLOG}}content/blog/       → Blog posts
+{{/IF HAS_BLOG}}```
+
+## File Ownership
+
+```
+{{#IF HAS_FRONTEND}}Frontend Dev      → apps/web/**, packages/shared/**
+{{/IF HAS_FRONTEND}}{{#IF HAS_MOBILE}}Mobile Dev        → apps/mobile/**
+{{/IF HAS_MOBILE}}{{#IF HAS_BACKEND}}Backend Dev       → apps/api/**
+{{/IF HAS_BACKEND}}{{#IF HAS_CONTRACTS}}SC Dev            → contracts/**
+{{/IF HAS_CONTRACTS}}{{#IF HAS_DEVOPS}}DevOps            → infra/**
+{{/IF HAS_DEVOPS}}{{#IF HAS_MARKETING}}Marketing         → docs/stages/03-marketing/**
+{{/IF HAS_MARKETING}}{{#IF HAS_BLOG}}Content Publisher  → content/blog/**
+{{/IF HAS_BLOG}}Architect         → openspec/specs/** (Stage 2){{#IF HAS_RESEARCH}}, docs/stages/00-tech-research.md (Stage 0){{/IF HAS_RESEARCH}}
+PM                → openspec/specs/product/**, openspec/specs/brand/**{{#IF HAS_RESEARCH}}, docs/stages/00-market-research.md{{/IF HAS_RESEARCH}}
+QA                → docs/stages/04-*
+Team Lead         → docs/stages/status.json, openspec/project.md{{#IF HAS_RESEARCH}}, docs/stages/00-research-brief.md{{/IF HAS_RESEARCH}}
+```
+
+Cross-boundary edits require Mailbox coordination with the file owner.
+
+## Code Standards
+
+{{#IF BACKEND_RUST}}### Rust
+- `cargo clippy -- -D warnings`
+- `cargo fmt --check`
+- `cargo test` with ≥80% coverage
+- No `unwrap()` in production code. Use proper error handling.
+{{/IF BACKEND_RUST}}
+{{#IF BACKEND_NODE}}### TypeScript (Backend)
+- `npx eslint .`
+- `npx prettier --check .`
+- `npx jest --coverage` with ≥80% coverage
+{{/IF BACKEND_NODE}}
+{{#IF BACKEND_PYTHON}}### Python
+- `ruff check .`
+- `ruff format --check .`
+- `pytest --cov` with ≥80% coverage
+- Type hints on all public functions.
+{{/IF BACKEND_PYTHON}}
+{{#IF HAS_FRONTEND}}### TypeScript (Frontend)
+- `npx eslint .`
+- `npx prettier --check .`
+- `npx jest --coverage` with ≥80% coverage
+{{/IF HAS_FRONTEND}}
+{{#IF CONTRACTS_SOLIDITY}}### Solidity
+- `forge fmt --check`
+- `forge test` with ≥90% coverage
+- `slither .` — no high/critical findings
+- NatSpec on all public functions
+{{/IF CONTRACTS_SOLIDITY}}
+
+## Spec Format (OpenSpec)
+
+All specs use RFC 2119 keywords (SHALL/MUST/SHOULD/MAY) and BDD scenarios:
+
+```markdown
+### Requirement: {Name}
+The system SHALL {behavior}.
+
+#### Scenario: {Description}
+- GIVEN {precondition}
+- WHEN {action}
+- THEN {expected result}
+```
+
+Changes to specs go through `openspec/changes/` with proposal → delta spec → design → tasks → verify → archive.
+
+## Git Conventions
+
+- Branch: `stage/{number}/{role}`
+- Commit: `[{role}] description`
+- No direct pushes to main. Team Lead merges at stage completion.
+
+{{#IF HAS_BLOG}}## Blog Publishing
+
+Write blog posts to `content/blog/` and publish per Content Publisher agent instructions.
+{{/IF HAS_BLOG}}
+
+## Communication
+
+- `[REQUEST]` — need a reply from another agent
+- `[NOTIFY]` — one-way update
+- `[ESCALATE]` — problem for Team Lead
+- No broadcasts except from Team Lead
+
+## Thread Logging
+
+All agent interactions are logged to `docs/threads/thread.log` (JSONL), grouped by task ID.
+
+```bash
+bash scripts/thread-logger.sh <task_id> <role> <type> "<message>"
+```
+
+Types: `STARTED` | `OUTPUT` | `REQUEST` | `NOTIFY` | `ESCALATE` | `DECISION` | `COMPLETED` | `ERROR`
+
+{{#IF HAS_SLACK}}If `SLACK_BOT_TOKEN` and `SLACK_CHANNEL` env vars are set, threads auto-post to Slack (one thread per task). Thread-to-Slack mapping stored in `docs/threads/slack-threads.json`.
+{{/IF HAS_SLACK}}
+Monitor: `bash scripts/thread-monitor.sh --follow`
+
+## Memory
+
+Each agent reads `.claude/memory/{role}.md` on startup. Write lessons after tasks complete. Read `global.md` for cross-role knowledge.
